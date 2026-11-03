@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 import geopandas as gpd
 
+from .ofds_fields import strip_empty_strings
+
 if TYPE_CHECKING:
     from .config import OutputPaths
 
@@ -42,7 +44,7 @@ def export_ofds(
     converter.process_data(
         spans_geojson, assumed_feature_type=GeoJSONAssumeFeatureType.SPAN
     )
-    ofds_json = converter.get_json()
+    ofds_json = strip_empty_strings(converter.get_json())
 
     with open(paths.ofds_json, "w", encoding="utf-8") as f:
         json.dump(ofds_json, f, indent=4, ensure_ascii=False)

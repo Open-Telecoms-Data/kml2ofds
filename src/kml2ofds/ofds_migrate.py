@@ -9,6 +9,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from .config import OutputPaths
+from .ofds_fields import strip_empty_strings
 
 OFDS_03_SCHEMA_URL = (
     "https://raw.githubusercontent.com/Open-Telecoms-Data/"
@@ -137,6 +138,7 @@ def migrate_output_files_to_04(
         ofds_json = json.load(f)
 
     migrated, result = migrate_package_03_to_04(ofds_json)
+    migrated = strip_empty_strings(migrated)
 
     if validate:
         from libcoveofds.python_validate import PythonValidate

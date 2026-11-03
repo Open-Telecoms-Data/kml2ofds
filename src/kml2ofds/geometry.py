@@ -23,6 +23,7 @@ from shapely.ops import split, nearest_points, unary_union
 from shapely.strtree import STRtree
 
 from .constants import ToleranceConfig, AUTO_GENERATED_NODE_NAME, FEATURE_TYPE_NODE
+from .ofds_fields import ofds_reference_object
 
 
 def snap_to_line(
@@ -152,12 +153,45 @@ def snap_nodes_to_spans(
     return out
 
 
+def gdf_nodes_indexed_by_id(
+    gdf_nodes: gpd.GeoDataFrame,
+) -> Optional[gpd.GeoDataFrame]:
+    """
+    Return ``gdf_nodes`` with ``id`` as the index for O(1) endpoint resolution.
+
+    Caller must ensure ``id`` values are unique. Returns ``None`` if there are
+    no rows or no ``id`` column.
+    """
+    if len(gdf_nodes) == 0 or "id" not in gdf_nodes.columns:
+        return None
+    return gdf_nodes.set_index("id", drop=False)
+
+
+def _endpoint_dict_from_node_row(endpoint_id: str, row: pd.Series) -> dict:
+    geom = row.geometry
+    name = row["name"] if "name" in row.index else row.get("name")
+    return {
+        "id": endpoint_id,
+        "name": name,
+        "location": {
+            "type": "Point",
+            "coordinates": [geom.x, geom.y],
+        },
+    }
+
+
 def parse_span_endpoint(
     endpoint,
     gdf_nodes: Optional[gpd.GeoDataFrame] = None,
+    *,
+    nodes_indexed_by_id: Optional[gpd.GeoDataFrame] = None,
 ) -> Optional[dict]:
     """Parse span endpoint. Handles node ID string, JSON string, or dict.
-    When endpoint is a plain node ID and gdf_nodes is provided, looks up full node info."""
+
+    When endpoint is a plain node ID and ``nodes_indexed_by_id`` is provided
+    (from :func:`gdf_nodes_indexed_by_id`), resolves the node in O(1). Otherwise
+    falls back to scanning ``gdf_nodes`` when that frame is provided.
+    """
     if endpoint is None:
         return None
     if isinstance(endpoint, dict):
@@ -169,19 +203,17 @@ def parse_span_endpoint(
                 return parsed
         except json.JSONDecodeError:
             pass
-        # Plain node ID string - look up if gdf_nodes provided
+        # Plain node ID string
+        if nodes_indexed_by_id is not None and endpoint in nodes_indexed_by_id.index:
+            row = nodes_indexed_by_id.loc[endpoint]
+            if isinstance(row, pd.DataFrame):
+                row = row.iloc[0]
+            return _endpoint_dict_from_node_row(endpoint, row)
         if gdf_nodes is not None and len(gdf_nodes) > 0:
             match = gdf_nodes[gdf_nodes["id"] == endpoint]
             if not match.empty:
                 row = match.iloc[0]
-                return {
-                    "id": endpoint,
-                    "name": row.get("name"),
-                    "location": {
-                        "type": "Point",
-                        "coordinates": [row.geometry.x, row.geometry.y],
-                    },
-                }
+                return _endpoint_dict_from_node_row(endpoint, row)
         return {"id": endpoint, "name": None, "location": None}
     return None
 
@@ -235,12 +267,15 @@ def append_node(
                 "name": network_name,
                 "links": network_links,
             },
-            "physicalInfrastructureProvider": {
-                "id": physical_infrastructure_provider_id,
-                "name": physical_infrastructure_provider_name,
-            },
+            "physicalInfrastructureProvider": ofds_reference_object(
+                physical_infrastructure_provider_id,
+                physical_infrastructure_provider_name,
+            ),
             "networkProviders": [
-                {"id": network_providers_id, "name": network_providers_name}
+                ofds_reference_object(
+                    network_providers_id,
+                    network_providers_name,
+                )
             ],
             "featureType": FEATURE_TYPE_NODE,
         },
@@ -338,12 +373,15 @@ def apply_provider_info(
     network_providers_name: str,
 ) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """Set physicalInfrastructureProvider and networkProviders on all nodes and spans."""
-    physical_infrastructure_provider = {
-        "id": physical_infrastructure_provider_id or "",
-        "name": physical_infrastructure_provider_name or "",
-    }
+    physical_infrastructure_provider = ofds_reference_object(
+        physical_infrastructure_provider_id,
+        physical_infrastructure_provider_name,
+    )
     network_providers = [
-        {"id": network_providers_id or "", "name": network_providers_name or ""}
+        ofds_reference_object(
+            network_providers_id,
+            network_providers_name,
+        )
     ]
     gdf_nodes = gdf_nodes.copy()
     gdf_spans = gdf_spans.copy()

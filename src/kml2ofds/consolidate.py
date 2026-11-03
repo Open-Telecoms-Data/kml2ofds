@@ -15,7 +15,7 @@ from shapely.ops import nearest_points
 from scipy.spatial import cKDTree
 
 from .constants import ToleranceConfig, AUTO_GENERATED_NODE_NAME, NETWORK_FORK_NAME
-from .geometry import parse_span_endpoint
+from .geometry import gdf_nodes_indexed_by_id, parse_span_endpoint
 
 
 def _extract_id(x):
@@ -123,9 +123,10 @@ def _merge_auto_generated_with_proper_nodes(
                 auto_to_proper[gdf_ofds_nodes.iloc[auto_idx]["id"]] = proper_id
 
     merged_ids = []
+    nodes_idx = gdf_nodes_indexed_by_id(gdf_ofds_nodes)
     for index, span in gdf_ofds_spans.iterrows():
-        start_dict = parse_span_endpoint(span["start"], gdf_ofds_nodes)
-        end_dict = parse_span_endpoint(span["end"], gdf_ofds_nodes)
+        start_dict = parse_span_endpoint(span["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+        end_dict = parse_span_endpoint(span["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
         start_updated = False
         end_updated = False
 
@@ -193,6 +194,7 @@ def _merge_large_auto_generated_clusters(
     new_fork_nodes = []
 
     if len(coords) > 0:
+        nodes_idx = gdf_nodes_indexed_by_id(gdf_ofds_nodes)
         tree = cKDTree(coords)
         all_clusters = [
             list(c) for c in tree.query_ball_point(coords, r=threshold)
@@ -225,8 +227,8 @@ def _merge_large_auto_generated_clusters(
 
             connected = []
             for span_idx, span_row in gdf_ofds_spans.iterrows():
-                start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes)
-                end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes)
+                start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+                end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
                 start_id = start_dict.get("id") if start_dict else None
                 end_id = end_dict.get("id") if end_dict else None
                 start_name = start_dict.get("name") if start_dict else None
@@ -245,8 +247,8 @@ def _merge_large_auto_generated_clusters(
                     ))
 
             for span_idx, span_row, start_in, end_in in connected:
-                start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes)
-                end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes)
+                start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+                end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
                 geom = span_row["geometry"]
                 coords = list(geom.coords)
                 updated = False
@@ -316,6 +318,7 @@ def _merge_pair_auto_generated_nodes(
     new_spans = []
 
     if len(coords) > 0:
+        nodes_idx = gdf_nodes_indexed_by_id(gdf_ofds_nodes)
         tree = cKDTree(coords)
         all_clusters = [
             list(c) for c in tree.query_ball_point(coords, r=threshold)
@@ -336,8 +339,8 @@ def _merge_pair_auto_generated_nodes(
             spans_a = []
             spans_b = []
             for span_idx, span_row in gdf_ofds_spans.iterrows():
-                start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes)
-                end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes)
+                start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+                end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
                 start_id = start_dict.get("id") if start_dict else None
                 end_id = end_dict.get("id") if end_dict else None
 
@@ -362,10 +365,10 @@ def _merge_pair_auto_generated_nodes(
 
                 s1_geom = s1_row["geometry"]
                 s2_geom = s2_row["geometry"]
-                s1_start = parse_span_endpoint(s1_row["start"], gdf_ofds_nodes)
-                s1_end = parse_span_endpoint(s1_row["end"], gdf_ofds_nodes)
-                s2_start = parse_span_endpoint(s2_row["start"], gdf_ofds_nodes)
-                s2_end = parse_span_endpoint(s2_row["end"], gdf_ofds_nodes)
+                s1_start = parse_span_endpoint(s1_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+                s1_end = parse_span_endpoint(s1_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+                s2_start = parse_span_endpoint(s2_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+                s2_end = parse_span_endpoint(s2_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
 
                 s1_conn = None
                 s1_other = None
@@ -482,6 +485,7 @@ def _split_spans_at_auto_generated_nodes(
 
     nodes_to_rename = {}
     current_spans = gdf_ofds_spans.copy()
+    nodes_idx = gdf_nodes_indexed_by_id(gdf_ofds_nodes)
     max_passes = len(auto_endpoints) + 5
 
     for _pass in range(max_passes):
@@ -500,8 +504,8 @@ def _split_spans_at_auto_generated_nodes(
             for span_idx, span_row in current_spans.iterrows():
                 if span_idx in spans_to_remove:
                     continue
-                start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes)
-                end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes)
+                start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+                end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
                 if start_dict and start_dict.get("id") == node_id:
                     node_span_idx = span_idx
                     node_is_start = True
@@ -542,8 +546,8 @@ def _split_spans_at_auto_generated_nodes(
 
             node_span_row = current_spans.loc[node_span_idx]
             node_span_geom = node_span_row.geometry
-            node_span_start = parse_span_endpoint(node_span_row["start"], gdf_ofds_nodes)
-            node_span_end = parse_span_endpoint(node_span_row["end"], gdf_ofds_nodes)
+            node_span_start = parse_span_endpoint(node_span_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+            node_span_end = parse_span_endpoint(node_span_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
 
             fork_info = {
                 "id": node_id,
@@ -608,8 +612,8 @@ def _split_spans_at_auto_generated_nodes(
 
             seg1 = LineString(seg1_coords)
             seg2 = LineString(seg2_coords)
-            target_start = parse_span_endpoint(target_row["start"], gdf_ofds_nodes)
-            target_end = parse_span_endpoint(target_row["end"], gdf_ofds_nodes)
+            target_start = parse_span_endpoint(target_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+            target_end = parse_span_endpoint(target_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
 
             seg1_start = Point(seg1.coords[0])
             seg1_end = Point(seg1.coords[-1])
@@ -712,9 +716,10 @@ def _merge_network_forks_with_proper_nodes(
         return gdf_ofds_nodes, gdf_ofds_spans
 
     merged_ids = []
+    nodes_idx = gdf_nodes_indexed_by_id(gdf_ofds_nodes)
     for index, span in gdf_ofds_spans.iterrows():
-        start_dict = parse_span_endpoint(span["start"], gdf_ofds_nodes)
-        end_dict = parse_span_endpoint(span["end"], gdf_ofds_nodes)
+        start_dict = parse_span_endpoint(span["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+        end_dict = parse_span_endpoint(span["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
         start_updated = False
         end_updated = False
 
@@ -785,6 +790,7 @@ def _split_spans_at_proper_nodes(gdf_ofds_nodes, gdf_ofds_spans, threshold):
 
     spans_to_remove = []
     new_spans = []
+    nodes_idx = gdf_nodes_indexed_by_id(gdf_ofds_nodes)
 
     for node_idx, node_row in proper.iterrows():
         node_point = node_row.geometry
@@ -795,8 +801,8 @@ def _split_spans_at_proper_nodes(gdf_ofds_nodes, gdf_ofds_spans, threshold):
         for span_idx, span_row in gdf_ofds_spans.iterrows():
             if span_idx in spans_to_remove:
                 continue
-            start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes)
-            end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes)
+            start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+            end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
             if (
                 (start_dict and start_dict.get("id") == node_id)
                 or (end_dict and end_dict.get("id") == node_id)
@@ -871,8 +877,8 @@ def _split_spans_at_proper_nodes(gdf_ofds_nodes, gdf_ofds_spans, threshold):
                 [(node_point.x, node_point.y)] + list(seg2.coords)
             )
 
-        orig_start = parse_span_endpoint(span_row["start"], gdf_ofds_nodes)
-        orig_end = parse_span_endpoint(span_row["end"], gdf_ofds_nodes)
+        orig_start = parse_span_endpoint(span_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+        orig_end = parse_span_endpoint(span_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
         proper_info = {
             "id": node_id,
             "name": node_name,
@@ -959,6 +965,7 @@ def _split_spans_at_proper_node_endpoints(
     spans_to_remove = []
     new_spans = []
     splits_count = 0
+    nodes_idx = gdf_nodes_indexed_by_id(gdf_ofds_nodes)
 
     for node_idx, node_row in proper_endpoints.iterrows():
         node_point = node_row.geometry
@@ -969,8 +976,8 @@ def _split_spans_at_proper_node_endpoints(
         for span_idx, span_row in gdf_ofds_spans.iterrows():
             if span_idx in spans_to_remove:
                 continue
-            start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes)
-            end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes)
+            start_dict = parse_span_endpoint(span_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+            end_dict = parse_span_endpoint(span_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
             if (
                 (start_dict and start_dict.get("id") == node_id)
                 or (end_dict and end_dict.get("id") == node_id)
@@ -1038,8 +1045,8 @@ def _split_spans_at_proper_node_endpoints(
         seg1 = LineString(seg1_coords)
         seg2 = LineString(seg2_coords)
 
-        orig_start = parse_span_endpoint(span_row["start"], gdf_ofds_nodes)
-        orig_end = parse_span_endpoint(span_row["end"], gdf_ofds_nodes)
+        orig_start = parse_span_endpoint(span_row["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+        orig_end = parse_span_endpoint(span_row["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
         proper_info = {
             "id": node_id,
             "name": node_name,
@@ -1149,10 +1156,11 @@ def _remove_duplicate_spans(gdf_ofds_spans):
 def _rename_spans_from_nodes(gdf_ofds_nodes, gdf_ofds_spans):
     """Phase 9: Set span names from start/end node names for all spans."""
     print("\nPhase 9: Setting span names from node names...")
+    nodes_idx = gdf_nodes_indexed_by_id(gdf_ofds_nodes)
     count = 0
     for index, span in gdf_ofds_spans.iterrows():
-        start_dict = parse_span_endpoint(span["start"], gdf_ofds_nodes)
-        end_dict = parse_span_endpoint(span["end"], gdf_ofds_nodes)
+        start_dict = parse_span_endpoint(span["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+        end_dict = parse_span_endpoint(span["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
         name = _span_name_from_endpoints(start_dict, end_dict)
         gdf_ofds_spans.at[index, "name"] = name
         count += 1
@@ -1164,10 +1172,11 @@ def _validate_node_references(gdf_ofds_nodes, gdf_ofds_spans):
     """Phase 10: Validate span node references exist in nodes."""
     print("\nPhase 10: Validating node references...")
     valid_ids = set(gdf_ofds_nodes["id"].unique())
+    nodes_idx = gdf_nodes_indexed_by_id(gdf_ofds_nodes)
     invalid = []
     for index, span in gdf_ofds_spans.iterrows():
-        start_dict = parse_span_endpoint(span["start"], gdf_ofds_nodes)
-        end_dict = parse_span_endpoint(span["end"], gdf_ofds_nodes)
+        start_dict = parse_span_endpoint(span["start"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
+        end_dict = parse_span_endpoint(span["end"], gdf_ofds_nodes, nodes_indexed_by_id=nodes_idx)
         start_id = start_dict.get("id") if start_dict else None
         end_id = end_dict.get("id") if end_dict else None
         issues = []

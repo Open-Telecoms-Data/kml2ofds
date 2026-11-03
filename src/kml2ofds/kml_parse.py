@@ -13,6 +13,7 @@ from shapely.geometry import Point, LineString
 import geopandas as gpd
 
 from .constants import DEFAULT_NETWORK_LINKS, FEATURE_TYPE_NODE, FEATURE_TYPE_SPAN
+from .ofds_fields import ofds_reference_object
 
 if TYPE_CHECKING:
     from .config import Config
@@ -56,15 +57,15 @@ def _create_geojson_node(
             "name": name,
             "id": node_id,
             "network": _network_info(ctx),
-            "physicalInfrastructureProvider": {
-                "id": ctx.physical_infrastructure_provider_id,
-                "name": ctx.physical_infrastructure_provider_name,
-            },
+            "physicalInfrastructureProvider": ofds_reference_object(
+                ctx.physical_infrastructure_provider_id,
+                ctx.physical_infrastructure_provider_name,
+            ),
             "networkProviders": [
-                {
-                    "id": ctx.network_providers_id,
-                    "name": ctx.network_providers_name,
-                }
+                ofds_reference_object(
+                    ctx.network_providers_id,
+                    ctx.network_providers_name,
+                )
             ],
             "featureType": FEATURE_TYPE_NODE,
         },
@@ -87,15 +88,15 @@ def _create_geojson_span(
             "id": "",
             "name": name,
             "network": _network_info(ctx),
-            "physicalInfrastructureProvider": {
-                "id": ctx.physical_infrastructure_provider_id,
-                "name": ctx.physical_infrastructure_provider_name,
-            },
+            "physicalInfrastructureProvider": ofds_reference_object(
+                ctx.physical_infrastructure_provider_id,
+                ctx.physical_infrastructure_provider_name,
+            ),
             "networkProviders": [
-                {
-                    "id": ctx.network_providers_id,
-                    "name": ctx.network_providers_name,
-                }
+                ofds_reference_object(
+                    ctx.network_providers_id,
+                    ctx.network_providers_name,
+                )
             ],
             "featureType": FEATURE_TYPE_SPAN,
         },

@@ -316,6 +316,36 @@ class TestConfig:
         assert cfg.postprocess_to_ofds_04 is False
 
 
+class TestOfdsFields:
+    """OFDS-shaped GeoJSON helpers (schema-safe references, no empty strings)."""
+
+    def test_ofds_reference_object_omits_blank_name(self):
+        from kml2ofds.ofds_fields import ofds_reference_object
+
+        assert ofds_reference_object("uuid-a", "") == {"id": "uuid-a"}
+        assert ofds_reference_object("uuid-a", "   ") == {"id": "uuid-a"}
+        assert ofds_reference_object("", "Acme") == {"name": "Acme"}
+        assert ofds_reference_object("id1", "Acme") == {"id": "id1", "name": "Acme"}
+
+    def test_strip_empty_strings_nested(self):
+        from kml2ofds.ofds_fields import strip_empty_strings
+
+        data = {
+            "networks": [
+                {
+                    "organisations": [
+                        {"id": "a", "name": ""},
+                        {"id": "b", "name": "Ok"},
+                    ],
+                    "keep": "",
+                }
+            ]
+        }
+        out = strip_empty_strings(data)
+        assert out["networks"][0]["organisations"][0] == {"id": "a"}
+        assert "keep" not in out["networks"][0]
+
+
 class TestOfdsMigration:
     """Tests for post-export OFDS 0.3->0.4 migration."""
 
