@@ -172,5 +172,5 @@ pytest
 ```
 
 [ofds-repo]: <https://github.com/Open-Telecoms-Data/open-fibre-data-standard>
-[ofds-docs]: <https://open-fibre-data-standard.readthedocs.io/en/latest/reference/schema.html>
+[ofds-docs]: <https://standard.ofds.info/en/latest/reference/data_model/>
 [pipx]: <https://github.com/pypa/pipx/>
