@@ -79,3 +79,9 @@ def export_ofds(
                 print(f"  {err}")
             if len(result) > 10:
                 print(f"  ... and {len(result) - 10} more errors")
+
+    from .ofds_geopackage import write_ofds_geopackage
+
+    with open(paths.ofds_json, encoding="utf-8") as f:
+        write_ofds_geopackage(json.load(f), paths.ofds_gpkg)
+    print("  GeoPackage written.", flush=True)

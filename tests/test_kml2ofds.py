@@ -474,6 +474,96 @@ class TestOfdsMigration:
         assert isinstance(start0, dict) and start0.get("id") == "node-0"
 
 
+class TestGeoPackage:
+    """OFDS package rows land in the 0.4 GeoPackage schema."""
+
+    def test_writes_nodes_spans_and_provider_links(self, tmp_path):
+        import sqlite3
+
+        import geopandas as gpd
+
+        from kml2ofds.ofds_geopackage import write_ofds_geopackage
+
+        package = {
+            "networks": [
+                {
+                    "id": "net-1",
+                    "name": "Test Network",
+                    "organisations": [
+                        {"id": "org-owner", "name": "Owner"},
+                        {"id": "org-provider", "name": "Provider"},
+                    ],
+                    "nodes": [
+                        {
+                            "id": "n1",
+                            "name": "A",
+                            "status": "operational",
+                            "location": {"type": "Point", "coordinates": [1.0, 2.0]},
+                            "transmissionMediumOwner": {"id": "org-owner"},
+                            "networkProviders": [{"id": "org-provider"}],
+                        },
+                        {
+                            "id": "n2",
+                            "name": "B",
+                            "status": "operational",
+                            "location": {"type": "Point", "coordinates": [3.0, 4.0]},
+                            "transmissionMediumOwner": {"id": "org-owner"},
+                            "networkProviders": [{"id": "org-provider"}],
+                        },
+                    ],
+                    "spans": [
+                        {
+                            "id": "s1",
+                            "name": "A - B",
+                            "status": "operational",
+                            "start": "n1",
+                            "end": "n2",
+                            "route": {
+                                "type": "LineString",
+                                "coordinates": [[1.0, 2.0], [3.0, 4.0]],
+                            },
+                            "transmissionMediumOwner": {"id": "org-owner"},
+                            "networkProviders": [{"id": "org-provider"}],
+                            "fibreCount": 24,
+                        }
+                    ],
+                }
+            ]
+        }
+        dest = tmp_path / "out.gpkg"
+        write_ofds_geopackage(package, str(dest))
+
+        nodes = gpd.read_file(dest, layer="nodes")
+        spans = gpd.read_file(dest, layer="spans")
+        assert list(nodes["ofds_id"]) == ["n1", "n2"]
+        assert nodes.geometry.iloc[0].geom_type == "Point"
+        assert spans.geometry.iloc[0].geom_type == "LineString"
+        assert spans.iloc[0]["start"] != spans.iloc[0]["end"]
+        assert "address__locality" in nodes.columns
+        assert nodes["address__locality"].isna().all()
+        assert "fibreCount" in spans.columns
+        assert int(spans.iloc[0]["fibreCount"]) == 24
+        assert "capacity" in spans.columns
+        assert spans["capacity"].isna().all()
+
+        conn = sqlite3.connect(dest)
+        try:
+            assert conn.execute("SELECT COUNT(*) FROM organisations").fetchone()[0] == 2
+            assert (
+                conn.execute(
+                    "SELECT COUNT(*) FROM relation_spans_networkProviders"
+                ).fetchone()[0]
+                == 1
+            )
+            owner = conn.execute(
+                """SELECT o.ofds_id FROM spans s
+                   JOIN organisations o ON o.id = s.transmissionMediumOwner"""
+            ).fetchone()[0]
+            assert owner == "org-owner"
+        finally:
+            conn.close()
+
+
 class TestIntegration:
     """Integration test: full pipeline on minimal KML."""
 
@@ -503,6 +593,7 @@ class TestIntegration:
         assert os.path.exists(paths.nodes_geojson)
         assert os.path.exists(paths.spans_geojson)
         assert os.path.exists(paths.ofds_json)
+        assert os.path.exists(paths.ofds_gpkg)
 
         with open(paths.nodes_geojson) as f:
             nodes = json.load(f)
@@ -530,6 +621,26 @@ class TestIntegration:
             "physicalInfrastructureProvider" not in span
             for span in network.get("spans", [])
         )
+
+        import sqlite3
+
+        conn = sqlite3.connect(paths.ofds_gpkg)
+        try:
+            assert conn.execute("SELECT COUNT(*) FROM nodes").fetchone()[0] == len(
+                network["nodes"]
+            )
+            assert conn.execute("SELECT COUNT(*) FROM spans").fetchone()[0] == len(
+                network["spans"]
+            )
+            missing = conn.execute(
+                """SELECT COUNT(*) FROM spans
+                   WHERE start IS NULL OR end IS NULL
+                      OR start NOT IN (SELECT id FROM nodes)
+                      OR end NOT IN (SELECT id FROM nodes)"""
+            ).fetchone()[0]
+            assert missing == 0
+        finally:
+            conn.close()
 
 
 class TestRfc4122NetworkId:

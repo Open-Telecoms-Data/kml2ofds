@@ -306,11 +306,14 @@ def run_conversion(
         nodes_filename = os.path.basename(paths.nodes_geojson)
         spans_filename = os.path.basename(paths.spans_geojson)
         ofds_filename = os.path.basename(paths.ofds_json)
+        gpkg_filename = os.path.basename(paths.ofds_gpkg)
         with open(paths.nodes_geojson, "rb") as f:
             result[nodes_filename] = f.read()
         with open(paths.spans_geojson, "rb") as f:
             result[spans_filename] = f.read()
         with open(paths.ofds_json, "rb") as f:
             result[ofds_filename] = f.read()
+        with open(paths.ofds_gpkg, "rb") as f:
+            result[gpkg_filename] = f.read()
 
         return result

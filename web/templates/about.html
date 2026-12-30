@@ -60,7 +60,7 @@
 
 <section id="outputs">
     <h2>Outputs</h2>
-    <p>After conversion, you receive a ZIP archive containing three files named with your Output filename prefix and
+    <p>After conversion, you receive a ZIP archive containing four files named with your Output filename prefix and
         date (e.g. <code>OFDS-My-Network-17-03-2026_ofds-nodes_17mar2026.geojson</code>):</p>
     <ul>
         <li><strong>Nodes GeoJSON</strong> (<code>{prefix}_ofds-nodes_{date}.geojson</code>) – Point features for each
@@ -71,6 +71,8 @@
                 href="https://qgis.org/" target="_blank" rel="noopener">QGIS</a> and the <a
                 href="https://github.com/Open-Telecoms-Data/ofds-qgis-plugin" target="_blank"
                 rel="noopener">OFDS Studio</a> plugin.</li>
+        <li><strong>OFDS GeoPackage</strong> (<code>{prefix}_ofds_{date}.gpkg</code>) – the same network as an OFDS
+            GeoPackage, for opening directly in QGIS.</li>
     </ul>
     <p>You can validate OFDS output using the <a href="https://ofds.cove.opendataservices.coop/" target="_blank"
             rel="noopener">COVE validation tool</a>.</p>

@@ -96,11 +96,12 @@ Key options in `default.profile`:
 
 ## Output
 
-The pipeline produces three files in the output directory (with a date suffix):
+The pipeline produces four files in the output directory (with a date suffix):
 
 * `{prefix}_ofds-nodes_{date}.geojson` — nodes (points of presence)
 * `{prefix}_ofds-spans_{date}.geojson` — fibre spans
 * `{prefix}_ofds-json_{date}.json` — OFDS JSON bundle
+* `{prefix}_ofds_{date}.gpkg` — OFDS GeoPackage
 
 By default, outputs are post-processed to OFDS 0.4-compatible fields and schema links.
 
@@ -133,7 +134,7 @@ pip install git+https://github.com/Open-Telecoms-Data/kml2ofds.git@main
 
 ## Web service
 
-An online conversion service is included. Upload KML files, configure profile fields, and download the JSON and GeoJSON outputs.
+An online conversion service is included. Upload KML files, configure profile fields, and download the JSON, GeoJSON, and GeoPackage outputs.
 
 ### Run locally
 

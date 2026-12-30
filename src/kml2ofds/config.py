@@ -27,6 +27,7 @@ class OutputPaths:
     nodes_geojson: str
     spans_geojson: str
     ofds_json: str
+    ofds_gpkg: str
     debug_prefix: str
 
 
@@ -78,6 +79,9 @@ class Config:
             ),
             ofds_json=os.path.join(
                 out_dir, f"{prefix}_ofds-json_{date_string}.json"
+            ),
+            ofds_gpkg=os.path.join(
+                out_dir, f"{prefix}_ofds_{date_string}.gpkg"
             ),
             debug_prefix=prefix,
         )

@@ -47,3 +47,6 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/kml2ofds"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/kml2ofds/network-schema.gpkg" = "kml2ofds/network-schema.gpkg"
